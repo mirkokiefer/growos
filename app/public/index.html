@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌱 GrowOS</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1a0f;
+      --surface:  #162016;
+      --card:     #1d2d1d;
+      --border:   #2a3d2a;
+      --green:    #4ade80;
+      --yellow:   #fbbf24;
+      --red:      #f87171;
+      --blue:     #60a5fa;
+      --text:     #e2f5e2;
+      --muted:    #6b8f6b;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.5px; }
+    header span { font-size: 0.8rem; color: var(--muted); }
+
+    #status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted);
+      display: inline-block; margin-right: 6px;
+      transition: background 0.3s;
+    }
+    #status-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+    main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+
+    #device-select {
+      display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap;
+    }
+
+    .device-btn {
+      padding: 8px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+    .device-btn:hover, .device-btn.active {
+      background: var(--green);
+      color: #0f1a0f;
+      border-color: var(--green);
+      font-weight: 600;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .metric-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .metric-card .label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .metric-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .metric-card .unit {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+
+    .metric-card .bar-bg {
+      margin-top: 10px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .metric-card .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+
+    .advice-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .advice-icon { font-size: 1.4rem; flex-shrink: 0; margin-top: 2px; }
+
+    .advice-card .advice-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .advice-card .advice-text {
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .advice-card.warning  { border-color: var(--yellow); }
+    .advice-card.critical { border-color: var(--red); }
+
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .chart-card h3 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .chart-wrap { position: relative; height: 160px; }
+
+    #empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+
+    #empty-state h2 { font-size: 1.2rem; margin-bottom: 8px; }
+    #empty-state code {
+      background: var(--surface);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+    }
+
+    .last-seen { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌱 GrowOS</h1>
+  <span><span id="status-dot"></span><span id="status-text">Loading…</span></span>
+</header>
+
+<main>
+  <div id="device-select"></div>
+  <div id="dashboard"></div>
+  <div id="empty-state" style="display:none">
+    <h2>No plants yet 🌿</h2>
+    <p>Flash your ESP32 and point it at <code>POST /api/readings</code></p>
+  </div>
+</main>
+
+<script>
+const API = '';
+let devices = [];
+let activeDevice = null;
+let charts = {};
+
+async function loadDevices() {
+  try {
+    const res = await fetch(`${API}/api/devices`);
+    devices = await res.json();
+
+    const dot = document.getElementById('status-dot');
+    const txt = document.getElementById('status-text');
+    dot.classList.add('online');
+    txt.textContent = `${devices.length} device${devices.length !== 1 ? 's' : ''} online`;
+
+    renderDeviceButtons();
+
+    if (devices.length === 0) {
+      document.getElementById('empty-state').style.display = 'block';
+      document.getElementById('dashboard').style.display = 'none';
+    } else {
+      document.getElementById('empty-state').style.display = 'none';
+      if (!activeDevice) selectDevice(devices[0].id);
+    }
+  } catch(e) {
+    document.getElementById('status-text').textContent = 'Offline';
+  }
+}
+
+function renderDeviceButtons() {
+  const el = document.getElementById('device-select');
+  el.innerHTML = devices.map(d =>
+    `<button class="device-btn ${d.id === activeDevice ? 'active' : ''}"
+      onclick="selectDevice('${d.id}')">${d.name}</button>`
+  ).join('');
+}
+
+async function selectDevice(id) {
+  activeDevice = id;
+  renderDeviceButtons();
+  await loadDeviceData(id);
+}
+
+async function loadDeviceData(id) {
+  const res = await fetch(`${API}/api/devices/${id}`);
+  const data = await res.json();
+  renderDashboard(data);
+}
+
+function renderDashboard({ latest, history, advice }) {
+  if (!latest) return;
+
+  const dash = document.getElementById('dashboard');
+  dash.innerHTML = `
+    <div class="metrics-grid">
+      ${metricCard('💧 Soil', latest.soil_moisture, '%', latest.soil_moisture, soilColor(latest.soil_moisture))}
+      ${metricCard('🌡️ Temp', latest.temperature, '°C', ((latest.temperature - 10) / 30) * 100, tempColor(latest.temperature))}
+      ${metricCard('💨 Humidity', latest.humidity, '%', latest.humidity, humColor(latest.humidity))}
+      ${metricCard('☀️ Light', latest.light_lux, 'lux', Math.min(100, latest.light_lux / 10), '#fbbf24')}
+    </div>
+    <p class="last-seen">Last reading: ${timeAgo(latest.created_at)}</p>
+    <br/>
+    ${advice ? adviceCard(advice) : ''}
+    <div class="chart-card">
+      <h3>Soil Moisture (last 12h)</h3>
+      <div class="chart-wrap"><canvas id="chart-soil"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Temperature & Humidity (last 12h)</h3>
+      <div class="chart-wrap"><canvas id="chart-th"></canvas></div>
+    </div>
+  `;
+
+  renderCharts(history);
+}
+
+function metricCard(label, value, unit, pct, color) {
+  const v = value != null ? parseFloat(value).toFixed(label.includes('Light') ? 0 : 1) : '—';
+  const p = Math.max(0, Math.min(100, pct || 0));
+  return `
+    <div class="metric-card">
+      <div class="label">${label}</div>
+      <div class="value">${v}<span class="unit">${unit}</span></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${p}%;background:${color}"></div></div>
+    </div>`;
+}
+
+function adviceCard({ advice, status }) {
+  const icons = { ok: '✅', warning: '⚠️', critical: '🚨' };
+  return `
+    <div class="advice-card ${status}">
+      <div class="advice-icon">${icons[status] || '🌿'}</div>
+      <div>
+        <div class="advice-label">AI Advice</div>
+        <div class="advice-text">${advice}</div>
+      </div>
+    </div>`;
+}
+
+function renderCharts(history) {
+  const rev = [...history].reverse();
+  const labels = rev.map(r => {
+    const d = new Date(r.created_at + 'Z');
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  });
+
+  const gridColor = 'rgba(255,255,255,0.05)';
+  const baseOpts = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#6b8f6b', boxWidth: 12, font: { size: 11 } } } },
+    scales: {
+      x: { ticks: { color: '#6b8f6b', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: gridColor } },
+      y: { ticks: { color: '#6b8f6b', font: { size: 10 } }, grid: { color: gridColor } }
+    }
+  };
+
+  // Soil chart
+  if (charts['soil']) charts['soil'].destroy();
+  charts['soil'] = new Chart(document.getElementById('chart-soil'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Soil %',
+        data: rev.map(r => r.soil_moisture),
+        borderColor: '#4ade80',
+        backgroundColor: 'rgba(74,222,128,0.1)',
+        fill: true, tension: 0.4, pointRadius: 2,
+      }]
+    },
+    options: { ...baseOpts, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, min: 0, max: 100 } } }
+  });
+
+  // Temp + humidity chart
+  if (charts['th']) charts['th'].destroy();
+  charts['th'] = new Chart(document.getElementById('chart-th'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Temp °C',
+          data: rev.map(r => r.temperature),
+          borderColor: '#f87171',
+          backgroundColor: 'rgba(248,113,113,0.05)',
+          fill: false, tension: 0.4, pointRadius: 2,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Humidity %',
+          data: rev.map(r => r.humidity),
+          borderColor: '#60a5fa',
+          backgroundColor: 'rgba(96,165,250,0.05)',
+          fill: false, tension: 0.4, pointRadius: 2,
+          yAxisID: 'y2',
+        }
+      ]
+    },
+    options: {
+      ...baseOpts,
+      scales: {
+        x: baseOpts.scales.x,
+        y:  { ...baseOpts.scales.y, position: 'left' },
+        y2: { ...baseOpts.scales.y, position: 'right', grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+}
+
+function soilColor(v) {
+  if (v < 20) return '#f87171';
+  if (v < 40) return '#fbbf24';
+  return '#4ade80';
+}
+function tempColor(v) {
+  if (v > 35 || v < 10) return '#f87171';
+  if (v > 30) return '#fbbf24';
+  return '#4ade80';
+}
+function humColor(v) {
+  if (v < 30 || v > 80) return '#fbbf24';
+  return '#60a5fa';
+}
+
+function timeAgo(ts) {
+  const d = new Date(ts + (ts.endsWith('Z') ? '' : 'Z'));
+  const sec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (sec < 60) return 'just now';
+  if (sec < 3600) return `${Math.floor(sec/60)}m ago`;
+  if (sec < 86400) return `${Math.floor(sec/3600)}h ago`;
+  return d.toLocaleDateString();
+}
+
+// Init + auto-refresh every 60s
+loadDevices();
+setInterval(() => {
+  loadDevices();
+  if (activeDevice) loadDeviceData(activeDevice);
+}, 60000);
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "growos-app",
+  "version": "0.1.0",
+  "description": "GrowOS API + Dashboard",
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "start": "bun run src/index.ts",
+    "seed": "bun run src/seed.ts"
+  },
+  "dependencies": {
+    "hono": "^4.4.0",
+    "better-sqlite3": "^9.4.3",
+    "@anthropic-ai/sdk": "^0.24.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.10",
+    "@types/bun": "latest"
+  }
+}
